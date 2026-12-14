@@ -10,12 +10,14 @@
 
 ```
 	EMU68REBOOT [<DELAY seconds>] [DISKFLUSH] [KILLEXEC] [COLDREBOOT] [HELP]
+	EMU68REBOOT PARTITION <partition> [BOOTABLE 0|1] [SETPRIORITY <priority>] [CHECK] [VERBOSE] [FORCE]
 ```
 
 ## **TEMPLATE**
 
 ```
-	DELAY/N,DISKFLUSH/S,KILLEXEC/S,COLDREBOOT/S,HELP/S
+	DELAY/N,DISKFLUSH/S,KILLEXEC/S,COLDREBOOT/S,
+	PARTITION/K,BOOTABLE/K/N,SETPRIORITY/K/N,CHECK/S,VERBOSE/S,FORCE/S,HELP/S
 ```
 
 ## **PATH**
@@ -78,13 +80,52 @@
 	If no option is given, the command reboots the Raspberry Pi.
 
 	The HELP option displays a short help text.
+
+	The PARTITION option names a partition (a device name such as DH1, or a
+	volume name such as OSBK:) and shows its boot settings in the Rigid Disk
+	Block (RDB): every partition of the RDB, and the boot order. The
+	partition is identified by its cylinder range, not by its name. It never
+	reboots, and it cannot be combined with DELAY, DISKFLUSH, KILLEXEC or
+	COLDREBOOT: rebooting is a separate command, so that a script decides
+	the sequence. Several partitions can stay bootable, the highest
+	SETPRIORITY boots first and the others are the fallback.
+
+	BOOTABLE 1 makes the partition bootable, BOOTABLE 0 not bootable.
+	SETPRIORITY sets its boot priority (-128 to 127); it only matters for a
+	bootable partition. Both can be given at once. The change is written at
+	once: only one PartitionBlock is ever written, and only its Bootable flag
+	and its BootPri change. The RDB is fully validated first (IDs, sizes,
+	checksums, bounded partition chain). The block is read again right before
+	the write (it must be unchanged since it was validated), the medium must
+	not be write protected, CMD_UPDATE is sent after the write, the block is
+	read back and compared, and if anything differs the original is written
+	back and verified. If that fails too the command says so: do not reboot.
+
+	It refuses to go on if the RDB is damaged, if the partition is NoMount,
+	if its environment has no BootPri slot, or if BOOTABLE 0 would leave no
+	bootable partition in the RDB. A BootPri equal to another bootable
+	partition's only gets a warning, the order between them is not defined.
+	A partition that would become the first one to boot is also refused if it
+	has no S/Startup-Sequence or no C/Emu68Reboot, since a system that cannot
+	switch back leaves you without a way out if you have no screen on the
+	video port; FORCE skips that check.
+
+	CHECK is a dry run: it shows the plan and the checks, and writes nothing.
+	VERBOSE also lists every partition of the RDB with a change. Boot devices
+	outside this RDB (e.g. a PCMCIA card) are not part of the displayed boot
+	order.
 ```
 
 ## **RETURN CODES**
 
 ```
-	FAIL    (20) Bad argument, or the disk-activity wait was cancelled with CTRL_C
-	ERROR   (10) Can't open devicetree.resource
+	FAIL    (20) Bad argument, the disk-activity wait cancelled with CTRL_C,
+	             or the RDB write failed
+	ERROR   (10) Can't open devicetree.resource, the watchdog of the board
+	             is not in the DeviceTree (nothing is written, no reboot),
+	             or PARTITION refused
+	             (unknown partition, damaged RDB, failed safety check;
+	             nothing was written)
 	SUCCESS (0)  No error
 ```
 
@@ -120,6 +161,27 @@ Clears ExecBase, then reboots the Raspberry Pi.
 ```
 
 Waits for disk activity to finish, then performs a standard AmigaOS reboot.
+
+```
+	1> C:EMU68REBOOT PARTITION DH1
+```
+
+Shows the RDB, DH1 marked, and the boot order. Nothing is written.
+
+```
+	1> C:EMU68REBOOT PARTITION DH1 BOOTABLE 1 SETPRIORITY 1 CHECK
+```
+
+Shows what would change, writes nothing.
+
+```
+	1> C:EMU68REBOOT PARTITION DH0 SETPRIORITY 1
+	1> C:EMU68REBOOT PARTITION DH1 SETPRIORITY 2
+	1> C:EMU68REBOOT DISKFLUSH COLDREBOOT
+```
+
+Both partitions stay bootable: DH1 now has the higher priority, then the
+machine reboots on it.
 
 ```
 	1> C:EMU68REBOOT HELP

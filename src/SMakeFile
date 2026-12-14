@@ -7,7 +7,7 @@
 
 OUTFILE=Emu68Reboot
 
-OBJECTS=main.o LE32.o 
+OBJECTS=main.o bootdev.o LE32.o
 
 all: $(OUTFILE)
 
@@ -17,6 +17,8 @@ clean:
 $(OUTFILE): $(OBJECTS)
 	sc CPU=68000 MATH=STANDARD CHKABORT NOICONS STRIPDEBUG LINK $(OBJECTS) TO $(OUTFILE)
 
-main.o: main.c main.h LE32.h
+main.o: main.c main.h bootdev.h LE32.h
+
+bootdev.o: bootdev.c bootdev.h
 
 LE32.o: LE32.a
