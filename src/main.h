@@ -7,8 +7,8 @@
 
 #define AUTHOR    "Philippe CARPENTIER"
 #define NAME      "Emu68Reboot"
-#define VERSION   "1.1.1"
-#define DATE      "13.9.2026"
+#define VERSION   "1.2.0"
+#define DATE      "21.12.2026"
 #ifdef __GNUC__
 #define COMPILER  "GCC 6.5"
 #else
