@@ -37,6 +37,27 @@
 	the COLDREBOOT option is used.
 ```
 
+## **SUPPORTED BOARDS**
+
+```
+	Raspberry Pi 3, Pi 4 / CM4, and Pi 5 / CM5 (BCM2712, PiStorm32-lite).
+
+	Nothing about the board is assumed: the address of the power management
+	block that holds the watchdog is read from the DeviceTree of Emu68
+	(devicetree.resource), whatever the board:
+	  - the node that /aliases/watchdog points to is looked up, and must be
+	    one of the BCM2835 family (brcm,bcm2835-pm-wdt, bcm2835-pm,
+	    bcm2711-pm or bcm2712-pm);
+	  - its "reg" is translated with the "ranges" of its parent, the soc node;
+	  - on a Pi 3 or Pi 4 Emu68 patched the ranges: the result is the m68k
+	    address;
+	  - on a Pi 5 / CM5 the CPU address is above 4 GB: the window of Emu68
+	    that maps it is found in /emu68/bcm2712-mmio.
+	If the DeviceTree does not give the address, nothing is written and the
+	board is not rebooted. mailbox.resource is not used (it is not needed on
+	the BCM2712).
+```
+
 ## **FUNCTION**
 
 ```
@@ -185,14 +206,44 @@ machine reboots on it.
 
 ```
 	1> C:EMU68REBOOT HELP
-	Emu68Reboot 1.1 (9.9.2026) [SAS/C 6.59] Philippe CARPENTIER
-	DELAY/N,DISKFLUSH/S,KILLEXEC/S,COLDREBOOT/S,HELP/S
+	Emu68Reboot 1.2.0 (21.12.2026) [GCC 6.5] Philippe CARPENTIER
+	DELAY/N,DISKFLUSH/S,KILLEXEC/S,COLDREBOOT/S,PARTITION/K,BOOTABLE/K/N,SETPRIORITY/K/N,CHECK/S,VERBOSE/S,FORCE/S,HELP/S
 
 	DELAY      : Delay in seconds, before waiting for disk activity
 	DISKFLUSH  : Flush pending file system writes before waiting for disk activity
 	KILLEXEC   : Kill ExecBase before rebooting
 	COLDREBOOT : AmigaOS standard reboot
+	PARTITION  : Partition (device or volume name, e.g. DH1 or OSBK:) whose boot settings
+	              in the RDB are shown, or changed with BOOTABLE and SETPRIORITY.
+	              Never reboots: the change is written at once
+	BOOTABLE   : With PARTITION, 1 makes it bootable, 0 not bootable
+	SETPRIORITY: With PARTITION, its boot priority (-128 to 127)
+	CHECK      : With PARTITION, dry run: show what would change, write nothing
+	VERBOSE    : With PARTITION, also list every partition of the RDB
+	FORCE      : With PARTITION, allow making first a partition that has no
+	              S/Startup-Sequence or no C/Emu68Reboot
 	HELP       : Print this help
+```
+
+## **BUILD**
+
+```
+	gcc  : cd src && make   (bebbo's m68k-amigaos-gcc 6.5, WSL; output in build/)
+	SAS/C: cd src; smake   (on the Amiga, SMakeFile)
+```
+
+The gcc build is the one of `bin/`. It uses `-m68000` (it runs on any 68k),
+`-fno-peephole2` (a gcc 6.5.0b bug merges two clears of adjacent fields) and
+`__builtin_bswap32` for the little-endian registers of the Raspberry Pi.
+
+## **HISTORY**
+
+```
+	1.2.0  Pi 5 / CM5 (BCM2712) support: the watchdog is found in the
+	       DeviceTree, no address is hard-coded any more.
+	       PARTITION, BOOTABLE, SETPRIORITY, CHECK, VERBOSE, FORCE: show or
+	       change the boot settings of a partition in the RDB.
+	       Built with gcc (bin/ holds the gcc build).
 ```
 
 ## **SEE ALSO**
